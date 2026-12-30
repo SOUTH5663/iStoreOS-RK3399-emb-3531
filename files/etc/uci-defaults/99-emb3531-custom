@@ -1,0 +1,17 @@
+#!/bin/sh
+# 首次启动兜底：强制 LAN 静态 IP 192.168.2.100，关闭 LAN DHCP，确保脚本可执行
+chmod +x /usr/local/sbin/wwan-qmi.sh /etc/init.d/wwan-qmi 2>/dev/null
+uci -q batch <<-EOF
+set network.lan.proto='static'
+set network.lan.ipaddr='192.168.2.100'
+set network.lan.netmask='255.255.255.0'
+set network.lan.gateway='192.168.2.1'
+set network.lan.dns='223.5.5.5 119.29.29.29'
+set dhcp.lan.ignore='1'
+commit network
+commit dhcp
+EOF
+/etc/init.d/network restart >/dev/null 2>&1
+/etc/init.d/dnsmasq restart >/dev/null 2>&1
+/etc/init.d/wwan-qmi enable >/dev/null 2>&1
+exit 0
