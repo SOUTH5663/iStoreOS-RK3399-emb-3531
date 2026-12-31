@@ -1,0 +1,22 @@
+{
+	"luci-proto-modemmanager": {
+		"description": "Grant access to mmcli and uqmi status",
+		"read": {
+			"cgi-io": [ "exec" ],
+			"file": {
+				"/usr/bin/mmcli -L -J": [ "exec" ],
+				"/usr/bin/mmcli -m [0-9]* -J": [ "exec" ],
+				"/usr/bin/mmcli -i [0-9]* -J": [ "exec" ],
+				"/usr/bin/mmcli -m [0-9]* --location-get -J": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-serving-system": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-signal-info": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-current-settings": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --uim-get-sim-state": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-iccid": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-imsi": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-imei": [ "exec" ],
+				"/sbin/uqmi -d /dev/cdc-wdm0 --get-data-status": [ "exec" ]
+			}
+		}
+	}
+}

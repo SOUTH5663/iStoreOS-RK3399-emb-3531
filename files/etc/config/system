@@ -1,5 +1,6 @@
 config system
-	option hostname 'emb3531-istoreos'
+	option hostname 'norco'
+	option description 'NORCO KD-18 (Rockchip RK3399)'
 	option timezone 'CST-8'
 	option zonename 'Asia/Shanghai'
 	option ttylogin '0'

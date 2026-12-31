@@ -1,17 +1,40 @@
 #!/bin/sh
-# 首次启动兜底：强制 LAN 静态 IP 192.168.2.100，关闭 LAN DHCP，确保脚本可执行
-chmod +x /usr/local/sbin/wwan-qmi.sh /etc/init.d/wwan-qmi 2>/dev/null
+# NORCO KD-18 首次启动兜底：
+# 1) LAN 静态 IP 192.168.2.100，关闭 LAN DHCP（避免与主路由冲突）
+# 2) 禁用 ModemManager，避免与原生 proto qmi 抢 /dev/cdc-wdm0 导致模组重置
+#    4G 由 netifd proto qmi 管理；LuCI「蜂窝网络」页由 /sbin/uqmi 直读状态
+# 3) Wi-Fi AP：由 wifi detect 自动探测 rtl8xxxu 的 USB path，避免写死总线号
+/etc/init.d/modemmanager disable >/dev/null 2>&1
 uci -q batch <<-EOF
+set system.@system[0].hostname='norco'
 set network.lan.proto='static'
 set network.lan.ipaddr='192.168.2.100'
 set network.lan.netmask='255.255.255.0'
 set network.lan.gateway='192.168.2.1'
 set network.lan.dns='223.5.5.5 119.29.29.29'
 set dhcp.lan.ignore='1'
+commit system
 commit network
 commit dhcp
 EOF
+if ! uci -q get wireless.radio0 >/dev/null; then
+	wifi detect > /etc/config/wireless
+fi
+uci -q batch <<-EOF
+set wireless.radio0.disabled='0'
+set wireless.radio0.band='2g'
+set wireless.radio0.channel='11'
+set wireless.radio0.htmode='HT20'
+set wireless.default_radio0=wifi-iface
+set wireless.default_radio0.device='radio0'
+set wireless.default_radio0.network='lan'
+set wireless.default_radio0.mode='ap'
+set wireless.default_radio0.ssid='norco-kd18'
+set wireless.default_radio0.encryption='psk2'
+set wireless.default_radio0.key='sw3564991.'
+commit wireless
+EOF
 /etc/init.d/network restart >/dev/null 2>&1
 /etc/init.d/dnsmasq restart >/dev/null 2>&1
-/etc/init.d/wwan-qmi enable >/dev/null 2>&1
+wifi up >/dev/null 2>&1
 exit 0
