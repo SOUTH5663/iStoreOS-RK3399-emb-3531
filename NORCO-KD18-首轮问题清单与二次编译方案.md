@@ -35,9 +35,8 @@
 
 - **实测证据**：板载 RTL8723BU USB `0bda:b720`，接口 `1.0/1.1` 已由 `btusb` 绑定（蓝牙正常），Wi-Fi 接口 `1.2` 无驱动；固件 `rtlwifi/rtl8723bu_nic.bin` 已在 `/lib/firmware/rtlwifi/`；`/lib/modules/6.6.144/` 无 `rtl8xxxu.ko`，opkg 源也没有该包；`openwrt_kmods` 源 404（官方 24.10.8 kmods 路径 hash 已变）。
 - **编译改动**（已加入 `emb-3531/diy-part2.sh`）：
-  - `config-6.6` 增加 `CONFIG_RTL8XXXU=m`、`CONFIG_RTL8XXXU_UNTESTED=y`（RTL8723BU 属 untested 列表）
-  - 若上游无 `KernelPackage/rtl8xxxu`，向 `package/kernel/linux/modules/usb.mk` 追加该内核包定义
-  - `.config` 开启 `CONFIG_PACKAGE_kmod-rtl8xxxu=y`、`CONFIG_PACKAGE_rtl8723bu-firmware=y`、`CONFIG_PACKAGE_luci-proto-qmi=y`
+  - 上游 `package/kernel/mac80211/realtek.mk` 已定义 `KernelPackage/rtl8xxxu`，且已内置 `config-y += RTL8XXXU_UNTESTED`；只需在 `.config` 开启 `CONFIG_PACKAGE_kmod-rtl8xxxu=y`、`CONFIG_PACKAGE_rtl8723bu-firmware=y`、`CONFIG_PACKAGE_luci-proto-qmi=y`
+  - **不要**向 `config-6.6` 追加 `CONFIG_RTL8XXXU=m`，也**不要**向 `usb.mk` 追加同名内核包（见第六节，会导致重复定义与构建循环依赖）
 - **Wi-Fi AP 已确认**：SSID `norco-kd18`，WPA2 密码 `sw3564991.`，桥接 `lan`（由主路由 192.168.2.1 分配 IP）。由 `files/etc/uci-defaults/99-emb3531-custom` 首次启动执行 `wifi detect` 自动探测 `rtl8xxxu` 的 USB path（不写死总线号），再写入 `radio0` 与 `default_radio0` 并 `wifi up`
 - **验证**：`iw dev` 出现 `wlan0`、`wifi status` 正常、手机能连 `norco-kd18` 并拿到 192.168.2.x 地址
 
@@ -81,3 +80,16 @@
 
 - 当前 TF 卡运行固件：`/boot/kernel.img` 为 nodp 版（仅禁用 DP），原版备份 `/boot/kernel.img.orig`，HDMI 之外一切正常；如需恢复原 FIT 直接覆盖即可。
 - 二次编译固件先写 TF 卡测试，不动 eMMC Armbian 与原始 DTB（SHA256 `501d2840…`）。
+
+---
+
+## 六、二次云编译失败复盘（2026-12-31，run 52908882423）
+
+两条失败均由此前覆盖 `emb-3531/diy-part2.sh` 时引入：
+
+1. **U-Boot 补丁路径写错**：本地脚本沿用了旧名 `990-rk3399-emb-3531-uboot.patch`，而仓库实际文件为 `990-rockchip-rk3399-emb-3531-uboot.patch`（首轮成功构建 `f1a3b7d` 已修正过）。`cp: cannot stat ...` 导致 U-Boot 补丁未应用，`package/boot/uboot-rockchip` 编译失败。
+   - 修复：恢复正确文件名（源文件与目标文件一致）。
+2. **`kmod-rt2800-lib` 缺 `crc-ccitt.ko`**：向 `package/kernel/linux/modules/usb.mk` 重复追加了 `KernelPackage/rtl8xxxu`，而上游 `package/kernel/mac80211/realtek.mk` 本就有同名定义；造成 `package/kernel/linux` 与 `package/kernel/mac80211` 循环依赖（日志出现 `Circular ... dependency dropped`），`kmod-lib-crc-ccitt` 未正常安装，`crc-ccitt.ko` 缺失，mac80211 打包失败。
+   - 修复：删除追加的 `KernelPackage/rtl8xxxu` 与 `config-6.6` 中的 `CONFIG_RTL8XXXU=m` / `CONFIG_RTL8XXXU_UNTESTED=y`，仅保留 `.config` 中启用上游现成的 `kmod-rtl8xxxu` 包。
+
+已通过 GitHub API 删除两条错误运行记录（`52908882423` failure、`52908673852` cancelled），仅保留首轮成功运行 `52724306531`。

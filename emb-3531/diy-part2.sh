@@ -27,7 +27,7 @@ TARGET_DEVICES += emb-3531" >> target/linux/rockchip/image/armv8.mk
 cp -f $GITHUB_WORKSPACE/emb-3531/uboot-rockchip/Makefile package/boot/uboot-rockchip/Makefile
 
 # 复制patch到对应的目录
-cp -f $GITHUB_WORKSPACE/emb-3531/uboot-rockchip/patches/990-rk3399-emb-3531-uboot.patch package/boot/uboot-rockchip/patches/990-rk3399-emb-3531-uboot.patch
+cp -f $GITHUB_WORKSPACE/emb-3531/uboot-rockchip/patches/990-rockchip-rk3399-emb-3531-uboot.patch package/boot/uboot-rockchip/patches/990-rockchip-rk3399-emb-3531-uboot.patch
 
 cp -f $GITHUB_WORKSPACE/emb-3531/kernel-rockchip/patches/990-rockchip-rk3399-emb-3531-kernel.patch target/linux/rockchip/patches-6.6/990-rockchip-rk3399-emb-3531-kernel.patch
 
@@ -44,29 +44,10 @@ sed -i 's/model = "[^"]*EMB-3531[^"]*"/model = "NORCO KD-18"/g' \
 #    Linux 6.6 中 rockchip_vop_reg.o 直接编入 rockchipdrm.ko，改为 y 即可。
 sed -i 's/CONFIG_ROCKCHIP_VOP=n/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/modules.mk
 
-# 3. Wi-Fi: 板载 RTL8723BU (USB 0bda:b720) 依赖 rtl8xxxu，需 RTL8XXXU_UNTESTED
-cat >> target/linux/rockchip/armv8/config-6.6 <<'EOF'
-CONFIG_RTL8XXXU=m
-CONFIG_RTL8XXXU_UNTESTED=y
-EOF
-if ! grep -rq 'KernelPackage/rtl8xxxu' package/kernel/linux/modules/; then
-  cat >> package/kernel/linux/modules/usb.mk <<'EOF'
-
-define KernelPackage/rtl8xxxu
-  SUBMENU:=$(USB_MENU)
-  TITLE:=Realtek RTL8XXXU USB wireless support
-  DEPENDS:=+kmod-mac80211 +kmod-usb-core +rtl8723bu-firmware
-  FILES:=$(LINUX_DIR)/drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu.ko
-  AUTOLOAD:=$(call AutoProbe,rtl8xxxu)
-endef
-
-define KernelPackage/rtl8xxxu/description
-  Kernel support for Realtek RTL8723AU/RTL8723BU/RTL8188EU USB Wi-Fi chips.
-endef
-
-$(eval $(call KernelPackage,rtl8xxxu))
-EOF
-fi
+# 3. Wi-Fi: 板载 RTL8723BU (USB 0bda:b720) 依赖 rtl8xxxu。
+#    上游 package/kernel/mac80211/realtek.mk 已定义 KernelPackage/rtl8xxxu，
+#    且已内置 config-y += RTL8XXXU_UNTESTED，只需在 .config 启用对应包即可，
+#    不要再往 usb.mk 追加同名包（会造成 kmod-rtl8xxxu 重复定义与构建循环依赖）
 
 # 4. 在 .config 中启用 Wi-Fi 内核包与固件
 #    注意：保留 luci-proto-modemmanager 包（提供「蜂窝网络」菜单与 ACL），
