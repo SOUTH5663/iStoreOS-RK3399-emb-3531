@@ -39,16 +39,10 @@ cp -f $GITHUB_WORKSPACE/emb-3531/kernel-rockchip/patches/990-rockchip-rk3399-emb
 sed -i 's/model = "[^"]*EMB-3531[^"]*"/model = "NORCO KD-18"/g' \
   target/linux/rockchip/patches-6.6/990-rockchip-rk3399-emb-3531-kernel.patch
 
-# 2. HDMI: 首轮 rockchipdrm.ko 只有 vop2(RK356x/3588)，缺 RK3399 VOP
-#    启用 CONFIG_DRM_ROCKCHIP_VOP 并确保 rockchip_vop.ko 随 kmod-drm-rockchip 打包
-cat >> target/linux/rockchip/armv8/config-6.6 <<'EOF'
-CONFIG_DRM_ROCKCHIP_VOP=m
-EOF
-for f in $(grep -rl 'rockchipdrm.ko' package/kernel/linux/modules/ 2>/dev/null); do
-  if ! grep -q 'rockchip_vop.ko' "$f"; then
-    sed -i 's|$(LINUX_DIR)/drivers/gpu/drm/rockchip/rockchipdrm.ko|$(LINUX_DIR)/drivers/gpu/drm/rockchip/rockchipdrm.ko \\\n\t\t$(LINUX_DIR)/drivers/gpu/drm/rockchip/rockchip_vop.ko|' "$f"
-  fi
-done
+# 2. HDMI: 上游 target/linux/rockchip/modules.mk 显式 CONFIG_ROCKCHIP_VOP=n，
+#    导致首轮 rockchipdrm.ko 只含 vop2(RK356x/3588)、缺 RK3399 VOP。
+#    Linux 6.6 中 rockchip_vop_reg.o 直接编入 rockchipdrm.ko，改为 y 即可。
+sed -i 's/CONFIG_ROCKCHIP_VOP=n/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/modules.mk
 
 # 3. Wi-Fi: 板载 RTL8723BU (USB 0bda:b720) 依赖 rtl8xxxu，需 RTL8XXXU_UNTESTED
 cat >> target/linux/rockchip/armv8/config-6.6 <<'EOF'
@@ -59,7 +53,7 @@ if ! grep -rq 'KernelPackage/rtl8xxxu' package/kernel/linux/modules/; then
   cat >> package/kernel/linux/modules/usb.mk <<'EOF'
 
 define KernelPackage/rtl8xxxu
-  SUBMENU:=$(WIRELESS_MENU)
+  SUBMENU:=$(USB_MENU)
   TITLE:=Realtek RTL8XXXU USB wireless support
   DEPENDS:=+kmod-mac80211 +kmod-usb-core +rtl8723bu-firmware
   FILES:=$(LINUX_DIR)/drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu.ko

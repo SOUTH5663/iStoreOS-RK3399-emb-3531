@@ -26,8 +26,8 @@
 
 - **实测证据**：`rockchipdrm.ko` 内只有 `rockchip-vop2`（RK3566/3568/3576/3588），无 `rockchip,rk3399-vop-lit/big` 兼容串；`/sys/bus/platform/drivers/` 下没有 `rockchip-vop`；`ff8f0000.vop` 与 `ff900000.vop` 无驱动绑定，`display-subsystem` component master 永远等不到 VOP → 无 `/dev/dri` → HDMI 无输出。改 DTB 救不回来。
 - **编译改动**（已加入 `emb-3531/diy-part2.sh`）：
-  - `target/linux/rockchip/armv8/config-6.6` 增加 `CONFIG_DRM_ROCKCHIP_VOP=m`
-  - 定位 `rockchipdrm.ko` 所在的 `package/kernel/linux/modules/*.mk`，把 `rockchip_vop.ko` 加入 `kmod-drm-rockchip` 的 `FILES`
+  - 上游 `target/linux/rockchip/modules.mk` 中 `kmod-drm-rockchip` 的 `KCONFIG` 显式写了 `CONFIG_ROCKCHIP_VOP=n`、`CONFIG_ROCKCHIP_VOP2=y`；改为 `CONFIG_ROCKCHIP_VOP=y`
+  - Linux 6.6 中 `rockchip_vop_reg.o` 直接编入 `rockchipdrm.ko`（无独立 `rockchip_vop.ko`），故无需改 FILES
   - 保留 FIT/DTB 禁用 `/dp@fec00000`（避免 DP 依赖环）
 - **验证**：`/dev/dri/card1`、`/sys/class/drm/card1-HDMI-A-1/status = connected`、EDID 可读、显示器 1360x768@60 出画面
 
@@ -38,8 +38,8 @@
   - `config-6.6` 增加 `CONFIG_RTL8XXXU=m`、`CONFIG_RTL8XXXU_UNTESTED=y`（RTL8723BU 属 untested 列表）
   - 若上游无 `KernelPackage/rtl8xxxu`，向 `package/kernel/linux/modules/usb.mk` 追加该内核包定义
   - `.config` 开启 `CONFIG_PACKAGE_kmod-rtl8xxxu=y`、`CONFIG_PACKAGE_rtl8723bu-firmware=y`、`CONFIG_PACKAGE_luci-proto-qmi=y`
-- **仍需补充**：`files/etc/config/wireless` 预置 `radio0`（等确认 AP 还是 STA 及 SSID/密码）
-- **验证**：`iw dev` 出现 `wlan0`、`wifi status` 正常、LuCI「网络 → 接口」出现 WLAN、能连 AP 或能扫到 SSID
+- **Wi-Fi AP 已确认**：SSID `norco-kd18`，WPA2 密码 `sw3564991.`，桥接 `lan`（由主路由 192.168.2.1 分配 IP）。由 `files/etc/uci-defaults/99-emb3531-custom` 首次启动执行 `wifi detect` 自动探测 `rtl8xxxu` 的 USB path（不写死总线号），再写入 `radio0` 与 `default_radio0` 并 `wifi up`
+- **验证**：`iw dev` 出现 `wlan0`、`wifi status` 正常、手机能连 `norco-kd18` 并拿到 192.168.2.x 地址
 
 ### 3. 设备型号与主机名改为 NORCO KD-18 / norco
 
@@ -57,11 +57,10 @@
 
 ---
 
-## 三、待用户确认
+## 三、用户已确认
 
-Wi-Fi 的工作模式（决定 `files/etc/config/wireless` 怎么写）：
-- **AP 热点**：例 `SSID = norco-kd18`，密码自定，供手机/飞鼠/音箱直连
-- **STA 客户端**：连现有主路由（提供 SSID / 密码），作为 4G 之外的第二条上行
+- Wi-Fi 做 **AP 热点**：SSID `norco-kd18`，WPA2 密码 `sw3564991.`，桥接 LAN（由主路由分配 IP）
+- 已执行云编译：2026-12-31 13:27 触发 `SOUTH5663/iStoreOS-RK3399-emb-3531` 的 `Build iStore OS`（board `emb-3531`）
 
 ---
 
