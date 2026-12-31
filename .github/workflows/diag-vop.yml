@@ -10,16 +10,14 @@ jobs:
         git clone --depth 1 -b istoreos-24.10 https://github.com/istoreos/istoreos /tmp/src
         cd /tmp/src
         cp "$GITHUB_WORKSPACE/emb-3531/.config" .config
-        echo "=== BEFORE SED ==="
-        grep -n "CONFIG_ROCKCHIP_VOP" target/linux/rockchip/modules.mk
         sed -i 's/CONFIG_ROCKCHIP_VOP=n/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/modules.mk
-        echo "=== AFTER SED ==="
-        grep -n "CONFIG_ROCKCHIP_VOP" target/linux/rockchip/modules.mk
         make defconfig > /tmp/defconfig.log 2>&1 || tail -40 /tmp/defconfig.log
-        echo "=== KERNEL .config ==="
-        find build_dir -name .config -path "*linux-6.6*" | head -5
-        grep -rn "CONFIG_ROCKCHIP_VOP" build_dir/linux-rockchip_armv8/linux-6.6.144/.config .config.override 2>/dev/null || true
-        echo "=== PACKAGEINFO ==="
-        grep -n -A3 -B3 "Kernel-Config:" tmp/.packageinfo 2>/dev/null | grep -i -B2 -A2 "ROCKCHIP_VOP" | head -20 || true
-        echo "=== OVERRIDE ==="
-        grep -n "ROCKCHIP_VOP" build_dir/linux-rockchip_armv8/linux-6.6.144/.config.override build_dir/linux-rockchip_armv8/linux-6.6.144/.config.set 2>/dev/null || true
+        make target/compile -j4 > /tmp/target.log 2>&1 || tail -60 /tmp/target.log
+        echo "=== KERNEL CONFIG ==="
+        K=$(find build_dir -maxdepth 3 -name .config -path "*linux-6.6*" | head -1)
+        echo "K=$K"
+        for f in "$K" "$K.set" "$K.override" "$K.target"; do echo "-- $f"; grep -n "ROCKCHIP_VOP\|DRM_ROCKCHIP" "$f" 2>/dev/null || true; done
+        echo "=== KCONFIG FILE ==="
+        grep -n "ROCKCHIP_VOP" target/linux/rockchip/armv8/config-6.6 target/linux/generic/config-6.6 2>/dev/null || true
+        echo "=== PATCH APPLIED? ==="
+        grep -rn "CONFIG_ROCKCHIP_VOP" target/linux/rockchip/patches-6.6/ 2>/dev/null | head || true
