@@ -39,10 +39,18 @@ cp -f $GITHUB_WORKSPACE/emb-3531/kernel-rockchip/patches/990-rockchip-rk3399-emb
 sed -i 's/model = "[^"]*EMB-3531[^"]*"/model = "NORCO KD-18"/g' \
   target/linux/rockchip/patches-6.6/990-rockchip-rk3399-emb-3531-kernel.patch
 
+# 1b. DTS 中禁用 Type-C DP (&cdn_dp)，消除 /dp@fec00000 与 VOP 的 dependency cycle，
+#     与已验证的 nodp DTB 一致，避免 display-subsystem 一直 deferred
+sed -i '/^+&cdn_dp {/,/^+};/ s/+[[:space:]]*status = "okay";/+\tstatus = "disabled";/' \
+  target/linux/rockchip/patches-6.6/990-rockchip-rk3399-emb-3531-kernel.patch
+
 # 2. HDMI: 上游 target/linux/rockchip/modules.mk 显式 CONFIG_ROCKCHIP_VOP=n，
-#    导致首轮 rockchipdrm.ko 只含 vop2(RK356x/3588)、缺 RK3399 VOP。
-#    Linux 6.6 中 rockchip_vop_reg.o 直接编入 rockchipdrm.ko，改为 y 即可。
+#    导致 rockchipdrm.ko 只含 vop2(RK356x/3588)、缺 RK3399 VOP。
+#    同时改 modules.mk 的 KCONFIG 覆盖和内核配置片段，确保 VOP 一定编入 rockchipdrm.ko。
 sed -i 's/CONFIG_ROCKCHIP_VOP=n/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/modules.mk
+grep -q '^CONFIG_ROCKCHIP_VOP=' target/linux/rockchip/armv8/config-6.6 && \
+  sed -i 's/^CONFIG_ROCKCHIP_VOP=.*/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/armv8/config-6.6 || \
+  echo 'CONFIG_ROCKCHIP_VOP=y' >> target/linux/rockchip/armv8/config-6.6
 
 # 3. Wi-Fi: 板载 RTL8723BU (USB 0bda:b720) 依赖 rtl8xxxu。
 #    上游 package/kernel/mac80211/realtek.mk 已定义 KernelPackage/rtl8xxxu，
