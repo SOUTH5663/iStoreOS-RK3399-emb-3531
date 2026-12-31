@@ -1,0 +1,25 @@
+name: DIAG VOP
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@main
+    - name: clone and check
+      run: |
+        git clone --depth 1 -b istoreos-24.10 https://github.com/istoreos/istoreos /tmp/src
+        cd /tmp/src
+        cp "$GITHUB_WORKSPACE/emb-3531/.config" .config
+        echo "=== BEFORE SED ==="
+        grep -n "CONFIG_ROCKCHIP_VOP" target/linux/rockchip/modules.mk
+        sed -i 's/CONFIG_ROCKCHIP_VOP=n/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/modules.mk
+        echo "=== AFTER SED ==="
+        grep -n "CONFIG_ROCKCHIP_VOP" target/linux/rockchip/modules.mk
+        make defconfig > /tmp/defconfig.log 2>&1 || tail -40 /tmp/defconfig.log
+        echo "=== KERNEL .config ==="
+        find build_dir -name .config -path "*linux-6.6*" | head -5
+        grep -rn "CONFIG_ROCKCHIP_VOP" build_dir/linux-rockchip_armv8/linux-6.6.144/.config .config.override 2>/dev/null || true
+        echo "=== PACKAGEINFO ==="
+        grep -n -A3 -B3 "Kernel-Config:" tmp/.packageinfo 2>/dev/null | grep -i -B2 -A2 "ROCKCHIP_VOP" | head -20 || true
+        echo "=== OVERRIDE ==="
+        grep -n "ROCKCHIP_VOP" build_dir/linux-rockchip_armv8/linux-6.6.144/.config.override build_dir/linux-rockchip_armv8/linux-6.6.144/.config.set 2>/dev/null || true
