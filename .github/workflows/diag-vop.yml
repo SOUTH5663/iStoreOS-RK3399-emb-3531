@@ -13,10 +13,10 @@ jobs:
         cp "$GITHUB_WORKSPACE/emb-3531/.config" .config
         sed -i 's/CONFIG_ROCKCHIP_VOP=n/CONFIG_ROCKCHIP_VOP=y/' target/linux/rockchip/modules.mk
         make defconfig > /tmp/defconfig.log 2>&1 || tail -40 /tmp/defconfig.log
-        make target/compile -j4 > /tmp/target.log 2>&1 || tail -40 /tmp/target.log
+        make target/linux/prepare -j4 > /tmp/prepare.log 2>&1 || tail -40 /tmp/prepare.log
         echo "=== KERNEL CONFIG ==="
         K=$(find build_dir -maxdepth 3 -name .config -path "*linux-6.6*" | head -1)
         echo "K=$K"
         for f in "$K" "$K.set" "$K.override" "$K.target"; do echo "-- $f"; grep -n "ROCKCHIP_VOP\|DRM_ROCKCHIP" "$f" 2>/dev/null || true; done
-        echo "=== BUILT OBJECTS ==="
-        find build_dir -name "rockchip_drm_vop*.o" -o -name "rockchipdrm.ko" | head -10
+        echo "=== PREPARE ERR ==="
+        grep -iE "error|failed" /tmp/prepare.log | tail -15 || true
