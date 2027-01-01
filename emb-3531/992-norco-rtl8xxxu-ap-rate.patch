@@ -1,0 +1,55 @@
+--- a/drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c
++++ b/drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c
+@@ -7140,6 +7140,36 @@
+ 	rtl8xxxu_set_atc_status(priv, abs(cfo_average) >= CFO_TH_ATC);
+ }
+ 
++struct rtl8xxxu_ap_sta_list {
++	struct ieee80211_sta *stas[16];
++	int count;
++};
++
++static void rtl8xxxu_ap_collect_sta(void *data, struct ieee80211_sta *sta)
++{
++	struct rtl8xxxu_ap_sta_list *list = data;
++
++	if (list->count < ARRAY_SIZE(list->stas))
++		list->stas[list->count++] = sta;
++}
++
++static void rtl8xxxu_ap_ra_report(struct rtl8xxxu_priv *priv,
++				  struct ieee80211_sta *sta)
++{
++	struct rtl8xxxu_sta_info *sta_info = (struct rtl8xxxu_sta_info *)sta->drv_priv;
++	/*
++	 * In AP mode the firmware rate control never gets an RSSI report from
++	 * the driver and falls back to 1 Mbps. Feed a conservative mid-range
++	 * signal estimate (-50 dBm -> snr 50 -> RATR_STA_MID) for each
++	 * associated station so HT rates stay available.
++	 */
++	int signal = -50;
++
++	priv->fops->report_rssi(priv, sta_info->macid,
++				rtl8xxxu_signal_to_snr(signal));
++	rtl8xxxu_refresh_rate_mask(priv, signal, sta, false);
++}
++
+ static void rtl8xxxu_watchdog_callback(struct work_struct *work)
+ {
+ 	struct ieee80211_vif *vif;
+@@ -7172,6 +7202,15 @@
+ 			rtl8xxxu_track_cfo(priv);
+ 
+ 		rtl8xxxu_refresh_rate_mask(priv, signal, sta, false);
++	} else if (vif && vif->type == NL80211_IFTYPE_AP) {
++		struct rtl8xxxu_ap_sta_list list = { .count = 0 };
++		int i;
++
++		ieee80211_iterate_stations_atomic(priv->hw,
++						  rtl8xxxu_ap_collect_sta,
++						  &list);
++		for (i = 0; i < list.count; i++)
++			rtl8xxxu_ap_ra_report(priv, list.stas[i]);
+ 	}
+ 
+ out:
