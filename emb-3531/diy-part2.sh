@@ -68,3 +68,9 @@ for sym in CONFIG_PACKAGE_kmod-rtl8xxxu CONFIG_PACKAGE_rtl8723bu-firmware CONFIG
     echo "$sym=y" >> .config
   fi
 done
+
+# 5. NORCO KD-18 内核补丁（HDMI 1360x768@60 + rtl8xxxu AP 速率反馈）
+cp -f "$GITHUB_WORKSPACE/emb-3531/991-norco-hdmi-1360x768.patch" \
+  target/linux/rockchip/patches-6.6/991-norco-hdmi-1360x768.patch
+cp -f "$GITHUB_WORKSPACE/emb-3531/992-norco-rtl8xxxu-ap-rate.patch" \
+  target/linux/rockchip/patches-6.6/992-norco-rtl8xxxu-ap-rate.patch
